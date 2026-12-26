@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Native media mentions",
-    "description": "Pick workspace audio or images with @ in Codex GPT-6.3 Astra to stage native attachments. Choose Path only to opt out before sending. Outside the workspace, choose Attach first. DSH reads and stages the media; sending shares it with the selected provider. Disable to stop automatic additions."
+    "description": "In Codex GPT-6.3 Astra, read_audio sends workspace recordings or time ranges to the model. WAV and MP3 work locally; other formats can use FFmpeg. Select media with @ to attach it to a draft. Path only cancels draft staging, not tool access. DSH stores a copy. Disable to turn off both features."
   }
 }

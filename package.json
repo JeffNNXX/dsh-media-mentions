@@ -1,12 +1,21 @@
 {
   "name": "dsh-media-mentions",
-  "version": "0.1.0",
-  "description": "Turn selected audio and image references into native DeepSeek Harness attachments, with a per-file path-only option.",
+  "version": "0.2.0",
+  "description": "Native audio and image mentions for DeepSeek Harness, plus read_audio for listening to workspace recordings and time ranges.",
+  "repository": { "type": "git", "url": "git+https://github.com/JeffNNXX/dsh-media-mentions.git" },
   "keywords": ["dsh-plugin", "deepseek-harness", "audio", "image", "codex"],
   "license": "MIT",
   "type": "module",
   "main": "./index.js",
   "engines": { "dsh": "^0.3.0-rc.5" },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.5",
+    "@deepseek-ai/dsh-tools": "^0.3.0-rc.5"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-llm": { "optional": true },
+    "@deepseek-ai/dsh-tools": { "optional": true }
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -14,7 +23,7 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "LICENSE"],
+  "files": ["index.js", "client.js", "src/media.js", "src/read-audio.js", "src/wav.js", "src/mp3.js", "src/ffmpeg.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "LICENSE"],
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node scripts/build.mjs --check && node --check client.js && node --check index.js && node --test test/*.test.js"
