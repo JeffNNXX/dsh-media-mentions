@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Native media mentions",
+    "description": "Pick workspace audio or images with @ in Codex GPT-6.3 Astra to stage native attachments. Choose Path only to opt out before sending. Outside the workspace, choose Attach first. DSH reads and stages the media; sending shares it with the selected provider. Disable to stop automatic additions."
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "dsh-media-mentions",
+  "version": "0.1.0",
+  "description": "Turn selected audio and image references into native DeepSeek Harness attachments, with a per-file path-only option.",
+  "keywords": ["dsh-plugin", "deepseek-harness", "audio", "image", "codex"],
+  "license": "MIT",
+  "type": "module",
+  "main": "./index.js",
+  "engines": { "dsh": "^0.3.0-rc.5" },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs --check && node --check client.js && node --check index.js && node --test test/*.test.js"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-api-remotes", "@deepseek-ai/dsh-client-locale", "@deepseek-ai/dsh-client-ui-conversation", "@deepseek-ai/dsh-client-ui-model-selection"]
+    }
+  }
+}
