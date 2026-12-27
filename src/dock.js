@@ -1,5 +1,5 @@
 import { MediaRouter } from './router.js';
-import { mentions } from './media.js';
+import { mentions, workspaceReader } from './media.js';
 
 const ns = 'mediaMentions';
 const slot = 'conversation.input.dock';
@@ -11,6 +11,7 @@ const dict = {
     moved: '工作区已更换 · 仅路径', refused: '未能附带 · 仅路径', imageFormat: '不支持的图片 · 仅路径',
     outside: '工作区外 · 仅路径', hidden: '隐藏目录 · 仅路径', restored: '原有草稿 · 仅路径',
     container: '请确认仅含音频', unsupported: '当前模型仅发路径', noAccess: '无法添加附件',
+    remoteHost: '未确认本机环境 · 仅路径',
     duplicate: '已有同名附件', tooMany: '数量超限 · 仅路径', tooLarge: '大小超限 · 仅路径',
     badHeader: '格式不匹配 · 仅路径', changed: '文件已变化 · 仅路径', timeout: '读取超时 · 仅路径',
     unreadable: '无法读取 · 仅路径', failed: '暂存失败，请在附件栏重试',
@@ -24,6 +25,7 @@ const dict = {
     moved: 'Workspace changed · path only', refused: 'Could not attach · path only', imageFormat: 'Unsupported image · path only',
     outside: 'Outside workspace · path only', hidden: 'Hidden folder · path only', restored: 'Existing draft · path only',
     container: 'Confirm audio only', unsupported: 'Path only for this model', noAccess: 'Cannot attach',
+    remoteHost: 'Local host not confirmed · path only',
     duplicate: 'Same name already attached', tooMany: 'File limit · path only', tooLarge: 'Size limit · path only',
     badHeader: 'Format mismatch · path only', changed: 'File changed · path only', timeout: 'Timed out · path only',
     unreadable: 'Unreadable · path only', failed: 'Staging failed. Retry on the attachment.',
@@ -69,6 +71,7 @@ export function plugin(React) {
       h('path', { d, stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }));
   }
   return {
+    // Cordis 0.4 normalizes the 0.3 spelling to remote:workspaceFiles.
     inject: ['slots', 'sessions', 'locale', 'conversation', 'modelDirectories', 'remote', 'remote.workspaceFiles'],
     apply(ctx) {
       ctx.effect(() => ctx.locale.register(ns, dict));
@@ -89,16 +92,17 @@ export function plugin(React) {
         if (routers.has(binding)) return routers.get(binding);
         const { sessionId, session } = binding;
         const router = new MediaRouter({
-          sessionId, conversation, owners, rpc: ctx.remote.workspaceFiles,
+          sessionId, conversation, owners, rpc: workspaceReader(session, ctx.remote.workspaceFiles),
           input: conversation.input.for(binding.ctx), directory: ctx.modelDirectories.directoryFor(sessionId).store,
           busyText: () => t('busy'), retained: () => ctx.sessions.binding(sessionId) === binding && !session.getSnapshot().removed,
-          cwd: () => session.projections.faceOf('workingDirectory').getSnapshot() ?? ctx.sessions.list.getSnapshot().byId[sessionId]?.cwd,
+          cwd: () => typeof session.workingDirectory === 'function' ? session.workingDirectory()
+            : session.projections.faceOf('workingDirectory').getSnapshot() ?? ctx.sessions.list.getSnapshot().byId[sessionId]?.cwd,
         });
         routers.set(binding, router);
         return router;
       }
 
-      function Preview({ router, input, allowed, root, limits }) {
+      function Preview({ router, input, allowed, root, host, limits }) {
         const noteId = React.useId();
         const model = useStore(router.env.directory);
         const rows = React.useSyncExternalStore(router.subscribe, router.snapshot);
@@ -111,7 +115,7 @@ export function plugin(React) {
           router.enabled = allowed;
           router.limits = limits;
           router.refresh();
-        }, [router, input, model, allowed, root, limits]);
+        }, [router, input, model, allowed, root, host, limits]);
         if (!rows.length) return null;
         return h('section', { className: 'dsh-mm', 'aria-label': t('label') }, h('style', null, css), rows.map(row => {
           const upload = uploads[row.id];
@@ -136,14 +140,15 @@ export function plugin(React) {
       function Dock({ input, session, sessionId, useAccess, useProjection }) {
         const read = useAccess('session/prompt');
         const upload = useAccess('fileUploads/upload');
-        const root = useProjection('workingDirectory');
+        const root = useProjection('workingDirectory') ?? session.cwd;
+        const host = useProjection('workingDirectoryHost');
         const limits = useProjection('imageLimits');
         const binding = ctx.sessions.binding(sessionId);
         if (!binding || session.subagent !== null || session.removed) return null;
         if (!compatible) {
           return mentions(input, root).size ? h('span', { role: 'status' }, t('incompatible')) : null;
         }
-        return h(Preview, { key: sessionId, router: getRouter(binding), input, root, limits, allowed: !!(read && upload) });
+        return h(Preview, { key: sessionId, router: getRouter(binding), input, root, host, limits, allowed: !!(read && upload) });
       }
       ctx.slots.inject(slot, () => ctx.slots.register({
         name: slot, id: compatible ? 'dsh-media-mentions' : 'dsh-media-mentions-incompatible', order: 25, locale: ns,

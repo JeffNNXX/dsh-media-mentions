@@ -2,7 +2,7 @@
 
 两种方式将音频交给当前模型：在输入框用 `@` 选择，或让 Agent 在工作时用 **`read_audio`** 直接听取工作区里的文件和时间片段。不会另开模型、转成文字或替换 Codex 适配器。不需要额外 API Key。
 
-## 让 Agent 主动听取 · v0.2.0
+## 让 Agent 主动听取
 
 选择 **Codex 订阅 → GPT-6.3 Astra**，直接说「听一下项目里录音 60 到 75 秒的部分，判断提示音从哪一秒开始」。无需把文件先放进输入框。工具调用示例：
 
@@ -43,7 +43,9 @@ FFmpeg 可选，单独安装，不随插件分发。Windows 可运行 `winget in
 | 音频 | WAV、MP3、M4A、Ogg、Opus、WebM（手动确认） | `openai-codex / gpt-6.3-astra`，需支持原生音频的 Codex 订阅插件 |
 | 图片 | PNG、JPEG、JPG、GIF、WebP | 上述模型及 `openai-codex / gpt-6.2-sol` |
 
-- 目标环境：DSH `0.3.0-rc.5`，`dsh-codex-subscription` `3.6.4`。只使用上述明确匹配的路由。实际输入能力以订阅和模型目录为准。其他模型、子代理、命令、目录、未选中的纯文本路径不转换。
+- 兼容性：插件 `0.2.1` 声明支持 DSH `^0.3.0-rc.5 || ^0.4.0-rc.1`，目标订阅插件为 `dsh-codex-subscription` `3.6.4`。只使用上述明确匹配的路由。实际输入能力以订阅和模型目录为准。其他模型、子代理、命令、目录、未选中的纯文本路径不转换。
+- DSH 0.4 读取文件时使用绝对路径位置对象，旧版仍使用路径字符串。只对当前本机工作目录内的引用自动附带，其他目录仍需确认。远程执行时仅保留引用，不会误读本机同名文件；切回本机要重新确认。`read_audio` 仍只读取会话当前本机工作目录内的文件。
+- 与 DS Bot `0.4.15` 共用 `dsh-codex-subscription` `3.6.4` 时，会话 ID 重写可能导致已暂存的音频只以文件引用送达。本次 DSH 版本适配不改变这两个插件的行为。
 - 每条草稿最多 8 个音频、20 张图片，每类最多合计 50 MiB。DSH 或服务商可能有更严格的限制。同一路径只附一次；重名附件会提示冲突。读取期间修改文件、文件头不匹配、读取超时等会显示提示并保留路径。草稿只检查文件签名，不转码。FLAC 和裸 AAC 可让 Agent 用 `read_audio` 听取。
 - 只在有权上传的会话中请求 DSH 的 `workspaceFiles` 接口，按当前会话的目录解析相对路径。拒绝网络共享路径、设备路径、上级目录跳转和不一致的文件身份。工作区外的引用需逐项明确选择。请只在可信的工作区使用。
 - 选中后会读取媒体并由 DSH **暂存副本**。准备期间可取消；已暂存的数据仍受 DSH 附件存储策略管理。发送后文件内容会随会话交给模型服务商，可能增加上下文和用量。`仅路径` 只撤回本插件加的附件，不会撤销已发送的内容，也不阻止模型按普通路径使用文件工具。
@@ -61,6 +63,6 @@ FFmpeg 可选，单独安装，不随插件分发。Windows 可运行 `winget in
 
 Select a workspace recording or image from the **@** menu in a regular Codex GPT-6.3 Astra conversation. This client plugin stages an ordinary DSH attachment alongside the original reference. Check the row above the composer and select **Path only** to opt out before sending. Files outside the workspace, hidden directories, restored drafts and WebM require **Attach**. Only structured file picks are eligible, never paths found in plain text. Sending shares the media with the selected provider and may consume extra context. Cancelling stops future attachment but does not purge DSH's local storage or a previously sent message.
 
-Install the repository directory through **Plugins → Add plugin**. No lifecycle scripts; DSH supplies the host libraries. Designed for DSH `0.3.0-rc.5` and Codex Subscription `3.6.4`. Disable the plugin to stop both automatic staging and new tool calls; this does not erase existing attachments.
+Install the repository directory through **Plugins → Add plugin**. No lifecycle scripts; DSH supplies the host libraries. Version `0.2.1` targets DSH `^0.3.0-rc.5 || ^0.4.0-rc.1` and Codex Subscription `3.6.4`. Only the current local session directory is automatic. Remote sessions keep path references; switching back to local requires confirmation. DS Bot `0.4.15` may rewrite session IDs and prevent Codex Subscription `3.6.4` from finding audio attachments. Disable the plugin to stop both automatic staging and new tool calls; this does not erase existing attachments.
 
 MIT · Independent community project, not affiliated with DeepSeek or OpenAI.

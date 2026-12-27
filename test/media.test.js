@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mentions, readMedia, supported, validHeader, allowance, MAX_BYTES } from '../src/media.js';
+import { mentions, readMedia, supported, validHeader, allowance, MAX_BYTES, workspaceReader } from '../src/media.js';
 import { labelFor } from '../src/dock.js';
 
 function draft(...names) {
@@ -98,6 +98,56 @@ test('changed files, redirected targets, oversize and cancelled reads fail close
   await assert.rejects(run(100), /changed/);
   stop.abort();
   await assert.rejects(run(100), { name: 'AbortError' });
+});
+
+for (const modern of [false, true]) {
+  test(`DSH ${modern ? '0.4 location' : '0.3 string'} applies to both stats and every byte window`, async () => {
+    const { file, rpc } = fixture(1024 * 1024 + 1);
+    const signal = new AbortController().signal;
+    const session = { projections: { faceOf(key) {
+      assert.equal(key, 'workingDirectoryHost');
+      return { getSnapshot: () => null };
+    } } };
+    if (modern) session.executionWorkingDirectory = () => '/work';
+    const calls = [];
+    const remote = Object.fromEntries(Object.entries(rpc).map(([key, fn]) => [key, (...args) => {
+      calls.push(key);
+      assert.equal(args[0], 'S');
+      assert.deepEqual(args[1], modern ? { path: item.path } : item.path);
+      assert.equal(args.at(-1), signal);
+      return fn(...args);
+    }]));
+    const reader = workspaceReader(session, remote);
+    const output = await readMedia(reader, 'S', item, MAX_BYTES, signal, () => {});
+    assert.deepEqual(calls, ['stat', 'readBytes', 'readBytes', 'stat']);
+    assert.deepEqual(Buffer.from(await output.arrayBuffer()), file);
+  });
+}
+
+test('0.4 refuses missing or remote hosts and never retries access errors as legacy reads', async () => {
+  let host, calls = 0;
+  const session = { executionWorkingDirectory() {}, projections: { faceOf: () => ({ getSnapshot: () => host }) } };
+  const reader = workspaceReader(session, { stat: async () => { calls++; return { ok: false }; } });
+  const run = () => readMedia(reader, 'S', item, MAX_BYTES, new AbortController().signal, () => {});
+  await assert.rejects(run(), /remoteHost/);
+  host = { id: 'remote', cwd: '/work' };
+  await assert.rejects(run(), /remoteHost/);
+  assert.equal(calls, 0);
+  host = null;
+  assert.throws(() => reader.stat('S', 'relative.wav'), /unreadable/);
+  await assert.rejects(run(), /unreadable/);
+  assert.equal(calls, 1);
+});
+
+test('host change between two windows stops reading before the next chunk', async () => {
+  const { rpc } = fixture(1024 * 1024 + 14);
+  let host = null, parts = 0;
+  const session = { executionWorkingDirectory() {}, projections: { faceOf: () => ({ getSnapshot: () => host }) } };
+  const reader = workspaceReader(session, rpc);
+  await assert.rejects(readMedia(reader, 'S', item, MAX_BYTES, new AbortController().signal, () => {
+    parts++; host = { id: 'elsewhere', cwd: '/work' };
+  }), /remoteHost/);
+  assert.equal(parts, 1);
 });
 
 test('budget accounts for existing attachments, including manual ones', () => {

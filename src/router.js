@@ -123,6 +123,7 @@ export class MediaRouter {
     const moved = this.reclaimMoved(state.attachmentIds);
     const current = this.env.cwd();
     const candidates = mentions(state, current);
+    const local = this.env.rpc.local?.() ?? true;
     const selection = directory.getSnapshot();
     for (const [path, e] of this.entries) {
       const item = candidates.get(path);
@@ -149,8 +150,14 @@ export class MediaRouter {
         e.confirmed = false;
       }
       if (item.reason && !e.confirmed && !e.skip) e.skip = item.reason;
+      if (!local) {
+        // A remote chip may name a different file after returning to local.
+        e.confirmed = false;
+        e.skip = item.reason || 'pathOnly';
+        e.error = null;
+      }
       this.remember(e);
-      e.unavailable = !this.enabled ? 'noAccess' : selection.pending || selection.routable !== true ||
+      e.unavailable = !local ? 'remoteHost' : !this.enabled ? 'noAccess' : selection.pending || selection.routable !== true ||
         !supported(selection.current, item.kind) ? 'unsupported' : null;
       if (e.unavailable || e.skip) this.discard(e);
     }
@@ -195,7 +202,7 @@ export class MediaRouter {
       const state = input.state.getSnapshot();
       const live = mentions(state, this.env.cwd()).get(item.path);
       const route = directory.getSnapshot();
-      if (!this.enabled || !this.env.retained() || state.phase !== 'plain' || !live ||
+      if (!this.enabled || rpc.local?.() === false || !this.env.retained() || state.phase !== 'plain' || !live ||
         !live.ids.some(id => item.ids.includes(id)) || (live.reason && !entry.confirmed) ||
         route.pending || route.routable !== true || !supported(route.current, item.kind)) return;
       if (file.size > remaining()) throw new MediaError('tooLarge');

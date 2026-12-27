@@ -184,3 +184,23 @@ test('WebM opt-in remains explicit even outside the workspace', async () => {
   assert.equal(t.router.rows[0].status, 'outside');
   assert.deepEqual(t.events, []);
 });
+
+test('switching hosts withdraws staged media and requires explicit reattachment on return', async () => {
+  const t = fixture();
+  let local = true;
+  t.env.rpc.local = () => local;
+  t.draft(); t.draft('a.wav'); await turn();
+  assert.equal(t.files.size, 1);
+  local = false; t.router.refresh();
+  assert.equal(t.files.size, 0);
+  assert.equal(t.router.rows[0].status, 'remoteHost');
+  assert.equal(t.router.rows[0].disabled, true);
+  t.draft('a.wav', 'b.wav'); t.router.toggle('/work/b.wav'); await turn();
+  assert(!t.events.includes('stat:/work/b.wav'));
+  local = true; t.router.refresh(); await turn();
+  assert.deepEqual(t.router.rows.map(row => row.status), ['pathOnly', 'pathOnly']);
+  assert.equal(t.files.size, 0);
+  t.router.toggle('/work/b.wav'); await turn();
+  assert.equal(t.files.size, 1);
+  assert.equal(t.block(), undefined);
+});

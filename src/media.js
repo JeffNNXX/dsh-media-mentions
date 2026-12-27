@@ -77,6 +77,26 @@ export function validHeader(mime, bytes) {
 
 export class MediaError extends Error {}
 
+// DSH 0.4 added executionWorkingDirectory and WorkspaceLocation together.
+// Choose before reading; never retry a refusal with a different host or protocol.
+export function workspaceReader(session, rpc) {
+  const locations = typeof session.executionWorkingDirectory === 'function';
+  function local() {
+    const host = session.projections.faceOf('workingDirectoryHost').getSnapshot();
+    return host === null || (!locations && host === undefined);
+  }
+  function address(path) {
+    if (!local()) throw new MediaError('remoteHost');
+    if (!absolute(path)) throw new MediaError('unreadable');
+    return locations ? { path } : path;
+  }
+  return {
+    local,
+    stat: (id, path, signal) => rpc.stat(id, address(path), signal),
+    readBytes: (id, path, options, signal) => rpc.readBytes(id, address(path), options, signal),
+  };
+}
+
 function unpack(reply) {
   if (!reply?.ok) throw new MediaError('unreadable');
   return reply.value;
